@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>員工個人資料</title><style>
+body{font-family:system-ui,"Noto Sans TC",sans-serif;background:#f4f6fa;color:#1e293b;margin:0;padding:22px}.card{max-width:560px;margin:30px auto;background:white;border:1px solid #e2e8f0;border-radius:16px;padding:24px}.muted{color:#64748b}.photos{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 18px}.photo{width:min(100%,220px);max-height:260px;object-fit:cover;border-radius:10px}.line{padding:12px 0;border-bottom:1px solid #e2e8f0}.label{color:#64748b;font-size:13px}.value{font-size:17px;margin-top:3px;overflow-wrap:anywhere}
+</style></head><body><main class="card"><h2>員工個人資料</h2><div id="msg" class="muted">資料讀取中…</div><div id="data" hidden><div class="photos"><img id="photo" class="photo" hidden alt="員工照片 1"><img id="photo2" class="photo" hidden alt="員工照片 2"></div><div class="line"><div class="label">員工編號</div><div class="value" id="employeeNo"></div></div><div class="line"><div class="label">姓名</div><div class="value" id="name"></div></div><div class="line"><div class="label">手機電話</div><div class="value" id="phone"></div></div><div class="line"><div class="label">英文姓名</div><div class="value" id="englishName"></div></div><div class="line"><div class="label">仲介公司</div><div class="value" id="agency"></div></div><div class="line"><div class="label">部門／班別</div><div class="value" id="department"></div></div><div class="line"><div class="label">房間／床位</div><div class="value" id="room"></div></div><div class="line"><div class="label">入住／退房日期</div><div class="value" id="stayPeriod"><</div></main>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";import{getFirestore,doc,getDoc}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const c = {
+  apiKey: "AIzaSyBF_do4sNL0qsR6OhXqnjUpSoh307dANfU",
+  authDomain: "employee-qrcode-64655.firebaseapp.com",
+  projectId: "employee-qrcode-64655",
+  storageBucket: "employee-qrcode-64655.firebasestorage.app",
+  messagingSenderId: "77812507535",
+  appId: "1:77812507535:web:ee5aed0b381d3839dee1fa",
+  measurementId: "G-K49FSJ1C4C"
+};
+const db=getFirestore(initializeApp(c)),id=new URLSearchParams(location.search).get("id"),$=x=>document.getElementById(x);
+try{if(!id||!/^[a-f0-9]{48}$/.test(id))throw Error("網址無效。");const s=await getDoc(doc(db,"employeePublic",id));if(!s.exists())throw Error("找不到此員工資料，或資料已刪除。");const d=s.data();for(const k of ["employeeNo","name","englishName","agency","department","room","phone","stayPeriod"])$(k).textContent=d[k]||"—";if(d.photoUrl){$("photo").src=d.photoUrl;$("photo").hidden=false}if(d.photoUrl2){$("photo2").src=d.photoUrl2;$("photo2").hidden=false}$("data").hidden=false;$("msg").textContent="";}catch(e){$("msg").textContent=e.message||"目前無法載入資料。"}
+</script></body></html>

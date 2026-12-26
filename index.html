@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>員工 QR Code 管理系統</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;color:#202938;background:#f4f6fa}
+*{box-sizing:border-box}body{margin:0;padding:22px}.wrap{max-width:980px;margin:auto}
+header{margin-bottom:18px}h1{font-size:25px;margin:0 0 6px}.muted{color:#64748b;font-size:14px}
+.card{background:white;border:1px solid #e2e8f0;border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 2px 8px #0f172a0a}
+input,button{font:inherit;padding:11px;border:1px solid #cbd5e1;border-radius:9px}input{width:100%;margin:5px 0 12px}
+button{cursor:pointer;background:#1d4ed8;color:white;border:0;margin:4px 4px 4px 0}button.secondary{background:#e2e8f0;color:#1e293b}button.danger{background:#b91c1c}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.hidden{display:none}
+.item{border-top:1px solid #e2e8f0;padding:12px 0;display:flex;justify-content:space-between;gap:12px;align-items:center}
+#status{padding:10px;background:#eff6ff;border-radius:8px;margin:10px 0;white-space:pre-wrap}
+.qr{background:#fff;padding:10px;display:inline-block}small{color:#64748b}
+</style>
+</head>
+<body><div class="wrap">
+<header><h1>員工 QR Code 管理系統</h1><div class="muted">管理員登入後管理員工；員工掃描專屬 QR Code 可免登入查看公開資料。</div></header>
+<div id="status">系統準備中…</div>
+<section id="login" class="card">
+<h2>管理員登入</h2>
+<label>管理員 Gmail</label><input id="email" type="email" value="q0978229032@gmail.com" autocomplete="username">
+<label>密碼</label><input id="password" type="password" autocomplete="current-password">
+<button id="loginBtn">登入</button>
+</section>
+<section id="admin" class="hidden">
+<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>員工資料</h2><button class="secondary" id="logoutBtn">登出</button></div>
+<p class="muted">公開欄位不包含電話、身分證、生日或其他私人資料。可填 2 張公開圖片網址（例如 Postimages 的「直接連結」）。</p>
+<form id="employeeForm">
+<input type="hidden" id="docId">
+<div class="grid">
+<div><label>員工編號 *</label><input id="empNo" required></div>
+<div><label>姓名 *</label><input id="name" required></div>
+<div><label>英文姓名</label><input id="englishName" placeholder="例如 David Chen"></div>
+<div><label>部門／班別</label><input id="dept"></div>
+<div><label>仲介公司</label><input id="agency" placeholder="請輸入仲介公司名稱"></div>
+<div><label>房間／床位</label><input id="room"></div>
+<div><label>照片 1 網址（選填）</label><input id="photo" type="url" placeholder="https://…"></div>
+<div><label>照片 2 網址（選填）</label><input id="photo2" type="url" placeholder="https://…"></div>
+</div><div><label>手機電話</label><input id="phone" type="tel" placeholder="09xxxxxxxx"></div>
+<div><label>入住／退房日期</label><input id="stayPeriod" type="text" placeholder="例如：2026-12-01 至 2026-12-31"></div><button type="submit">儲存員工資料並產生 QR Code</button><button type="button" class="secondary" id="clearBtn">清除欄位</button>
+</form></div>
+<div class="card"><h2>員工清單</h2><div id="list">載入中…</div></div>
+<div class="card hidden" id="qrCard"><h2 id="qrTitle">員工 QR Code</h2><div id="qrcode" class="qr"></div><p id="qrUrl" style="overflow-wrap:anywhere"></p><button id="downloadQr">下載 QR Code 圖片</button><button class="secondary" id="copyUrl">複製個人網址</button></div>
+</section>
+</div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, deleteField, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const firebaseConfig = {
+    apiKey: "AIzaSyBF_do4sNL0qsR6OhXqnjUpSoh307dANfU",
+    authDomain: "employee-qrcode-64655.firebaseapp.com",
+    projectId: "employee-qrcode-64655",
+    storageBucket: "employee-qrcode-64655.firebasestorage.app",
+    messagingSenderId: "77812507535",
+    appId: "1:77812507535:web:ee5aed0b381d3839dee1fa",
+    measurementId: "G-K49FSJ1C4C"
+  };
+const ADMIN="q0978229032@gmail.com";
+const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
+const $=id=>document.getElementById(id);
+function say(s){$("status").textContent=s}
+function token(){const b=new Uint8Array(24);crypto.getRandomValues(b);return [...b].map(x=>x.toString(16).padStart(2,"0")).join("")}
+function profileUrl(id){return new URL("./profile.html?id="+encodeURIComponent(id),location.href).href}
+function clearForm(){$("employeeForm").reset();$("docId").value=""}
+$("loginBtn").onclick=async()=>{try{await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);say("登入成功");}catch(e){say("登入失敗："+e.message)}};
+$("logoutBtn").onclick=()=>signOut(auth);
+onAuthStateChanged(auth,u=>{const ok=!!u&&u.email===ADMIN;$("login").classList.toggle("hidden",ok);$("admin").classList.toggle("hidden",!ok);if(u&&!ok){signOut(auth);say("此帳號不是指定管理員。")}if(ok)load();});
+$("clearBtn").onclick=clearForm;
+$("employeeForm").onsubmit=async e=>{e.preventDefault();if(auth.currentUser?.email!==ADMIN)return say("請先以管理員登入。");
+const data={employeeNo:$("empNo").value.trim(),name:$("name").value.trim(),englishName:$("englishName").value.trim(),agency:$("agency").value.trim(),department:$("dept").value.trim(),room:$("room").value.trim(),job:$("job").value.trim(),status:$("statusText").value.trim(),photoUrl:$("photo").value.trim(),photoUrl2:$("photo2").value.trim(),phone:$("phone").value.trim(),stayPeriod:$("stayPeriod").value.trim(),updatedAt:serverTimestamp()};
+try{let id=$("docId").value;if(id){await updateDoc(doc(db,"employeePublic",id),data)}else{id=token();await setWithId(id,data)}
+say("已儲存。請確認 QR Code 網址與公開欄位無誤。");clearForm();await load();showQR(id,data.name);}catch(err){say("儲存失敗："+err.message)}};
+async function setWithId(id,data){const {setDoc}=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js");await setDoc(doc(db,"employeePublic",id),{...data,createdAt:serverTimestamp()});}
+async function load(){try{const snap=await getDocs(query(collection(db,"employeePublic"),orderBy("employeeNo")));$("list").innerHTML="";snap.forEach(s=>{const d=s.data(),row=document.createElement("div");row.className="item";const info=document.createElement("div");info.innerHTML="<b></b><br><small></small>";info.querySelector("b").textContent=(d.employeeNo||"")+"　"+(d.name||"");info.querySelector("small").textContent=[d.department,d.room,d.job].filter(Boolean).join(" · ");const actions=document.createElement("div");const edit=document.createElement("button");edit.className="secondary";edit.textContent="編輯";edit.onclick=()=>{
+console.log("員工資料：",d); $("docId").value=s.id;$("empNo").value=d.employeeNo||"";$("name").value=d.name||"";$("englishName").value=d.englishName||"";$("agency").value=d.agency||"";$("dept").value=d.department||"";$("room").value=d.room||"";$("photo").value=d.photoUrl||"";
+$("photo2").value=d.photoUrl2||"";$("job").value=d.job||"";$("statusText").value=d.status||"";$("photo").value=d.photoUrl||"";$("photo2").value=d.photoUrl2||"";$("phone").value=d.phone||"";$("stayPeriod").value=d.stayPeriod||"";window.scrollTo({top:0,behavior:"smooth"});};const qr=document.createElement("button");qr.textContent="QR Code";qr.onclick=()=>showQR(s.id,d.name);const del=document.createElement("button");del.className="danger";del.textContent="刪除";del.onclick=async()=>{if(confirm("確定刪除這位員工？")){await deleteDoc(doc(db,"employeePublic",s.id));load();}};actions.append(edit,qr,del);row.append(info,actions);$("list").append(row)});if(!snap.size)$("list").textContent="目前沒有員工資料。";}catch(e){say("讀取清單失敗："+e.message+"；請檢查 Firestore 安全規則。")}}
+function showQR(id,name){$("qrCard").classList.remove("hidden");$("qrTitle").textContent=(name||"員工")+" 的 QR Code";$("qrcode").innerHTML="";const url=profileUrl(id);new QRCode($("qrcode"),{text:url,width:220,height:220});$("qrUrl").textContent=url;$("downloadQr").onclick=()=>{const c=$("qrcode").querySelector("canvas");const a=document.createElement("a");a.href=c.toDataURL("image/png");a.download="employee-"+id+".png";a.click()};$("copyUrl").onclick=async()=>{await navigator.clipboard.writeText(url);say("已複製個人網址。")};}
+const qrScript=document.createElement("script");qrScript.src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";document.head.append(qrScript);
+</script>
+</body></html>
